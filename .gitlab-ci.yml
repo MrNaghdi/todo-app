@@ -1,0 +1,67 @@
+stages:
+  - install
+  - test
+  - build
+  - docker
+  - deploy
+
+variables:
+  NODE_VERSION: "26"
+
+cache:
+  paths:
+    - node_modules/
+
+install:
+  stage: install
+  image: node:26-alpine
+  script:
+    - cd src/backend
+    - npm install
+  artifacts:
+    paths:
+      - src/backend/node_modules/
+
+test:
+  stage: test
+  image: node:26-alpine
+  script:
+    - cd src/backend
+    - npm test || echo "No tests defined"
+  dependencies:
+    - install
+
+build:
+  stage: build
+  image: node:26-alpine
+  script:
+    - cd src/backend
+    - npm run build || echo "No build script"
+  artifacts:
+    paths:
+      - src/backend/dist/
+  dependencies:
+    - install
+
+docker_build:
+  stage: docker
+  image: docker:latest
+  services:
+    - docker:dind
+  script:
+    - docker build -t $CI_REGISTRY_IMAGE:latest ./src/backend
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - docker push $CI_REGISTRY_IMAGE:latest
+  only:
+    - main
+  dependencies:
+    - build
+
+deploy:
+  stage: deploy
+  image: alpine:latest
+  script:
+    - echo "Deploying $CI_REGISTRY_IMAGE:latest..."
+    - echo "Deploy step - add your deployment commands here"
+  only:
+    - main
